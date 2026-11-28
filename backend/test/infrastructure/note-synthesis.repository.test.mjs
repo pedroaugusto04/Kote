@@ -70,7 +70,7 @@ test('getByNoteIds queries using s.note_id::text to prevent uuid = text operator
                 source_hash: 'hash-1',
                 provider: 'test',
                 model: 'model-1',
-                generated_at: '2026-10-13T12:00:00.000Z',
+                generated_at: new Date('2026-10-13T12:00:00.565Z'),
                 created_at: '2026-10-13T12:00:00.000Z',
                 updated_at: '2026-10-13T12:00:00.000Z',
               },
@@ -88,6 +88,7 @@ test('getByNoteIds queries using s.note_id::text to prevent uuid = text operator
   assert.deepEqual(queries[0].params, ['user-1', ['note-1']]);
   assert.equal(result.size, 1);
   assert.equal(result.get('note-1')?.overview, 'Overview 1');
+  assert.equal(result.get('note-1')?.generatedAt, '2026-10-13T12:00:00.565Z');
 });
 
 test('PostgresNoteSynthesisRepository.getByNoteIds executes successfully against real Postgres without uuid = text error', async (t) => {

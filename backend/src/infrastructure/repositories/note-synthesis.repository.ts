@@ -4,6 +4,7 @@ import { NoteSynthesisRepository } from '../../application/ports/notes/note-synt
 import type { NoteSynthesisRecord, NoteSynthesisItem } from '../../application/models/note-synthesis.models.js';
 import type { ListProjectDecisionsInput, ListProjectDecisionsResult, ProjectDecisionItem } from '../../application/models/project-decisions.models.js';
 import { NoteSynthesisStatus } from '../../application/constants/ai-session-synthesis.constants.js';
+import { toIsoTimestamp } from '../mappers/row.mappers.js';
 
 function map(row: Record<string, unknown>): NoteSynthesisRecord {
   return {
@@ -12,9 +13,9 @@ function map(row: Record<string, unknown>): NoteSynthesisRecord {
     overview: String(row.overview || ''), memory: (Array.isArray(row.memory) ? row.memory : []) as NoteSynthesisItem[],
     sourceHash: String(row.source_hash || ''), provider: String(row.provider || ''), model: String(row.model || ''),
     errorCode: row.error_code ? String(row.error_code) : null,
-    availableAt: row.available_at ? new Date(String(row.available_at)).toISOString() : null,
-    generatedAt: row.generated_at ? new Date(String(row.generated_at)).toISOString() : null,
-    createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
+    availableAt: toIsoTimestamp(row.available_at) || null,
+    generatedAt: toIsoTimestamp(row.generated_at) || null,
+    createdAt: toIsoTimestamp(row.created_at), updatedAt: toIsoTimestamp(row.updated_at),
   };
 }
 
@@ -235,9 +236,7 @@ export class PostgresNoteSynthesisRepository extends NoteSynthesisRepository {
       occurredAt: row.occurred_at && !isNaN(new Date(row.occurred_at).getTime())
         ? new Date(row.occurred_at).toISOString()
         : new Date().toISOString(),
-      generatedAt: row.generated_at && !isNaN(new Date(row.generated_at).getTime())
-        ? new Date(row.generated_at).toISOString()
-        : null,
+      generatedAt: toIsoTimestamp(row.generated_at) || null,
       kind: row.kind as ProjectDecisionItem['kind'],
       text: String(row.text || ''),
       status: String(row.status || 'unknown') as ProjectDecisionItem['status'],
