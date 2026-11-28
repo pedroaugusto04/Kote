@@ -77,6 +77,7 @@ export type NoteDetail = NoteSummary & {
     mode: string;
     overview: string;
     memory: Array<{ kind: string; text: string; status: string; turnRefs: number[] }>;
+    referencedTurns?: Array<{ number: number; text: string }>;
     availableAt?: string | null;
     generatedAt: string | null;
     sourceHash: string;

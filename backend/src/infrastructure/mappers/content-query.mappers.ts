@@ -5,7 +5,7 @@ import type { VaultNoteDetail } from '../../application/models/vault-note.models
 import { EventType, SourceChannel } from '../../contracts/enums.js';
 import type { NoteSynthesisRecord } from '../../application/models/note-synthesis.models.js';
 import { NoteSynthesisStatus } from '../../application/constants/ai-session-synthesis.constants.js';
-import { isSynthesisFresh } from '../../application/services/content/ai-session-synthesis-transcript.service.js';
+import { isSynthesisFresh, parseAiSessionTurns } from '../../application/services/content/ai-session-synthesis-transcript.service.js';
 import { noteSummary } from '../../application/mappers/vault-note.mapper.js';
 
 function attachmentContentPath(noteId: string, attachmentId: string): string {
@@ -49,7 +49,14 @@ export function noteDetail(
     navigation,
     // Never expose a completed synthesis for a different transcript version.
     synthesis: synthesis ? (() => {
-      const isStaleCompleted = synthesis.status === NoteSynthesisStatus.Completed && !isSynthesisFresh(synthesis, record.markdown);
+      const isFresh = isSynthesisFresh(synthesis, record.markdown);
+      const isStaleCompleted = synthesis.status === NoteSynthesisStatus.Completed && !isFresh;
+      const refs = new Set(isFresh ? synthesis.memory.flatMap((item) => item?.turnRefs ?? []) : []);
+      const referencedTurns = refs.size > 0
+        ? parseAiSessionTurns(record.markdown)
+          .filter((turn) => refs.has(turn.number))
+          .map(({ number, text }) => ({ number, text }))
+        : [];
       return {
         status: isStaleCompleted ? NoteSynthesisStatus.Pending : synthesis.status,
         mode: synthesis.mode,
@@ -58,6 +65,7 @@ export function noteDetail(
         availableAt: synthesis.availableAt || null,
         generatedAt: synthesis.generatedAt,
         sourceHash: synthesis.sourceHash,
+        ...(referencedTurns.length > 0 ? { referencedTurns } : {}),
       };
     })() : null,
   };

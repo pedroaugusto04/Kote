@@ -42,7 +42,7 @@ function createAskKnowledgeUseCase({
   const contentQueryRepo = mockContentQueryRepository ?? dummyContentQueryRepository;
   const logger = mockLogger ?? dummyLogger;
   const entitlement = customAiEntitlement ?? dummyAiEntitlement;
-  const embeddingPublisher = mockEmbeddingQueue ?? queryEmbeddingPublisher ?? { publishQueryEmbedding: async () => [[0.1, 0.2, 0.3]] };
+  const embeddingPublisher = mockEmbeddingQueue ?? queryEmbeddingPublisher ?? { publishQueryEmbedding: async () => ({ embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' }) };
 
   const synthesisRepo = synthesisService ?? {
     getByNoteId: async () => null,
@@ -80,6 +80,7 @@ test('AskKnowledgeUseCase embeds query, fetches similar chunks, and generates an
     findSimilar: async (userId, embedding, options) => {
       assert.equal(userId, 'user-123');
       assert.deepEqual(embedding, [0.1, 0.2, 0.3]);
+      assert.equal(options.model, 'worker-embedding-model');
       assert.equal(options.limit, 16);
       assert.equal(options.projectId, undefined);
       return [
@@ -192,7 +193,7 @@ test('AskKnowledgeUseCase embeds query, fetches similar chunks, and generates an
     queryEmbeddingPublisher: {
       publishQueryEmbedding: async ({ queryText }) => {
         embeddingQueries.push(queryText);
-        return [[0.1, 0.2, 0.3]];
+        return { embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' };
       },
     },
   });
@@ -485,7 +486,7 @@ test('AskKnowledgeUseCase rewrites the question using the gateway when history i
     queryEmbeddingPublisher: {
       publishQueryEmbedding: async ({ queryText }) => {
         embeddingQueries.push(queryText);
-        return [[0.1, 0.2, 0.3]];
+        return { embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' };
       },
     },
   });
@@ -592,7 +593,7 @@ test('AskKnowledgeUseCase ignores history for standalone questions', async () =>
     queryEmbeddingPublisher: {
       publishQueryEmbedding: async ({ queryText }) => {
         embeddingQueries.push(queryText);
-        return [[0.1, 0.2, 0.3]];
+        return { embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' };
       },
     },
   });
@@ -731,7 +732,7 @@ test('AskKnowledgeUseCase handles special query intent and retrieves matching no
     queryEmbeddingPublisher: {
       publishQueryEmbedding: async ({ queryText }) => {
         embeddingQueries.push(queryText);
-        return [[0.1, 0.2, 0.3]];
+        return { embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' };
       },
     },
   });
@@ -980,7 +981,7 @@ test('AskKnowledgeUseCase selects lexically relevant FTS-only chunks instead of 
     mockContentQueryRepository,
     mockLogger,
     dummyAiEntitlement,
-    queryEmbeddingPublisher: { publishQueryEmbedding: async () => [[0.1, 0.2, 0.3]] },
+    queryEmbeddingPublisher: { publishQueryEmbedding: async () => ({ embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute('How do I rollback deploy?', 'user-123', { workspaceId: 'ws-123' });
@@ -1135,7 +1136,7 @@ test('AskKnowledgeUseCase merges vector and FTS results into hybrid ranking cont
     mockContentQueryRepository,
     mockLogger,
     dummyAiEntitlement,
-    queryEmbeddingPublisher: { publishQueryEmbedding: async () => [[0.1, 0.2, 0.3]] },
+    queryEmbeddingPublisher: { publishQueryEmbedding: async () => ({ embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute('fts', 'user-123', { projectSlug: 'infra', workspaceId: 'ws-123' });
@@ -1225,7 +1226,7 @@ test('AskKnowledgeUseCase excludes dependency notes from special intent recent c
     mockRuntimeEnv,
     mockLogger,
     dummyAiEntitlement,
-    queryEmbeddingPublisher: { publishQueryEmbedding: async () => [] },
+    queryEmbeddingPublisher: { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute('Summarize my recent notes', 'user-123', { workspaceId: 'default' });
@@ -1277,7 +1278,7 @@ test('AskKnowledgeUseCase prefers session memory and expands linked raw evidence
     dummyContentQueryRepository: { list: async () => [] },
     dummyLogger: { info() {}, warn() {}, error() {}, debug() {} },
     dummyAiEntitlement,
-    queryEmbeddingPublisher: { publishQueryEmbedding: async () => [[1]] },
+    queryEmbeddingPublisher: { publishQueryEmbedding: async () => ({ embeddings: [[1]], model: 'worker-embedding-model' }) },
     synthesisService: synthesis,
   });
   assert.equal((await useCase.execute('What deployment strategy?', 'user-123', { workspaceId: 'ws-1' })).ok, true);
@@ -1327,7 +1328,7 @@ test('AskKnowledgeUseCase returns friendly answer and ok: true when answer gener
       debug() {},
     },
     dummyAiEntitlement,
-    queryEmbeddingPublisher: { publishQueryEmbedding: async () => [[1]] },
+    queryEmbeddingPublisher: { publishQueryEmbedding: async () => ({ embeddings: [[1]], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute('How to deploy?', 'user-123', { workspaceId: 'ws-1' });
@@ -1391,7 +1392,7 @@ test('AskKnowledgeUseCase logs provider response status and body when AI gateway
       debug() {},
     },
     dummyAiEntitlement,
-    queryEmbeddingPublisher: { publishQueryEmbedding: async () => [[1]] },
+    queryEmbeddingPublisher: { publishQueryEmbedding: async () => ({ embeddings: [[1]], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute('How to deploy?', 'user-123', { workspaceId: 'ws-1' });

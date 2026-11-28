@@ -78,7 +78,7 @@ test('searchSemanticPrContextChunks returns empty array when searchTerms is empt
 test('searchSemanticPrContextChunks queries embeddings and resolves note details', async () => {
   const deps = {
     embeddingQueue: {
-      publishQueryEmbedding: async () => [[0.1, 0.2, 0.3]],
+      publishQueryEmbedding: async () => ({ embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' }),
     },
     noteEmbeddingRepository: {
       findSimilar: async () => [{ noteId: 'note-1', chunkText: 'Relevant text' }],

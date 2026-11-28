@@ -36,7 +36,7 @@ test('FindRelatedNotesUseCase preserves descending similarity order from note em
 
   const mockNoteEmbeddingRepository = {
     getNoteEmbeddings: async (userId, noteId) => {
-      return [{ embedding: [0.1, 0.2, 0.3] }];
+      return [{ embedding: [0.1, 0.2, 0.3], model: 'raw-model' }];
     },
     getNotesEmbeddings: async (userId, noteIds) => {
       return noteIds.map((id) => ({ embedding: [0.1, 0.2, 0.3] }));
@@ -88,8 +88,8 @@ test('FindRelatedNotesUseCase uses raw embedding chunk 0 even when synthesis emb
 
   const mockNoteEmbeddingRepository = {
     getNoteEmbeddings: async (userId, noteId) => [
-      { chunkIndex: 0, representation: 'synthesis', embedding: [0.99, 0.99, 0.99] },
-      { chunkIndex: 0, representation: 'raw', embedding: [0.1, 0.2, 0.3] },
+      { chunkIndex: 0, representation: 'synthesis', embedding: [0.99, 0.99, 0.99], model: 'synthesis-model' },
+      { chunkIndex: 0, representation: 'raw', embedding: [0.1, 0.2, 0.3], model: 'raw-model' },
     ],
     findSimilar: async (userId, embedding, options) => {
       passedQueryEmbedding = embedding;
@@ -104,5 +104,6 @@ test('FindRelatedNotesUseCase uses raw embedding chunk 0 even when synthesis emb
   assert.equal(result.length, 1);
   assert.deepEqual(passedQueryEmbedding, [0.1, 0.2, 0.3]);
   assert.equal(passedOptions.representation, 'raw');
+  assert.equal(passedOptions.model, 'raw-model');
 });
 

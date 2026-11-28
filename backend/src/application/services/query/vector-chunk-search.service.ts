@@ -52,7 +52,7 @@ export class VectorChunkSearchService {
     }
 
     try {
-      const embeddings = await this.embeddingQueue.publishQueryEmbedding({
+      const { embeddings, model } = await this.embeddingQueue.publishQueryEmbedding({
         userId: options.userId,
         queryText: options.queryText,
       });
@@ -62,7 +62,7 @@ export class VectorChunkSearchService {
         embeddingDim: queryEmbedding?.length,
       });
 
-      if (!queryEmbedding?.length) {
+      if (!queryEmbedding?.length || !model) {
         this.logger.warn(`${prefix}.embedding_empty`, { queryText: options.queryText });
         return [];
       }
@@ -71,6 +71,7 @@ export class VectorChunkSearchService {
         ? Math.min(options.limit * options.rawCandidateMultiplier, 200)
         : options.limit;
       const searchOptions: Omit<FindSimilarOptions, 'representation'> = {
+        model,
         limit: candidateLimit,
         minSimilarity: options.minSimilarity,
         projectId: options.projectId,

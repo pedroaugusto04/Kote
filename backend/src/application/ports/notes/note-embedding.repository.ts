@@ -24,6 +24,7 @@ export type SimilarChunk = NoteEmbeddingRecord & {
 };
 
 export type FindSimilarOptions = {
+  model: string;
   limit: number;
   minSimilarity: number;
   workspaceId?: string;

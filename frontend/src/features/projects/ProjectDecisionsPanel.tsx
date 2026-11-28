@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useId, useState } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { fetchProjectDecisions, exportProjectAdrsZip, type ProjectDecisionItem } from '../../shared/api/client';
+import type { NoteDetail } from '../../shared/api/models/note';
+import { noteDetailQueryOptions } from '../../shared/api/note-query';
 import { EmptyState, InlineMessage } from '../../shared/ui/primitives';
 import { Pagination } from '../../shared/ui/pagination';
 import { DownloadIcon, SearchIcon } from '../../shared/ui/icons';
@@ -15,6 +17,40 @@ import { PROJECTS_WORKSPACE_MESSAGES } from './projects.constants';
 interface ProjectDecisionsPanelProps {
   projectSlug: string;
   onOpenNote?: (noteId: string) => void;
+}
+
+function DecisionExcerpt({ decision, synthesis }: {
+  decision: ProjectDecisionItem;
+  synthesis: NoteDetail['synthesis'];
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const excerptId = useId();
+  const turns = synthesis && synthesis.generatedAt === decision.generatedAt
+    ? synthesis.referencedTurns?.filter((turn) => decision.turnRefs?.includes(turn.number))
+    : undefined;
+  if (!turns?.length) return null;
+
+  return (
+    <div className="decision-excerpt">
+      <button
+        type="button"
+        className="decision-note-button"
+        aria-expanded={expanded}
+        aria-controls={excerptId}
+        onClick={(event) => {
+          event.stopPropagation();
+          setExpanded((previous) => !previous);
+        }}
+      >
+        {expanded ? 'Hide transcript excerpt' : 'View transcript excerpt'}
+      </button>
+      <div id={excerptId} hidden={!expanded}>
+        {expanded && turns.map((turn) => (
+          <blockquote key={turn.number}>{turn.text}</blockquote>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function ProjectDecisionsPanel({ projectSlug, onOpenNote }: ProjectDecisionsPanelProps) {
@@ -42,6 +78,19 @@ export function ProjectDecisionsPanel({ projectSlug, onOpenNote }: ProjectDecisi
       }),
     enabled: Boolean(projectSlug),
   });
+
+  const referencedNoteIds = [...new Set(
+    data?.items
+      .filter((item) => item.noteId && item.generatedAt && item.turnRefs?.length)
+      .map((item) => item.noteId),
+  )];
+  const noteQueries = useQueries({
+    queries: referencedNoteIds.map(noteDetailQueryOptions),
+  });
+  const synthesesByNoteId = new Map(referencedNoteIds.map((noteId, index) => {
+    const query = noteQueries[index];
+    return [noteId, query?.isSuccess && query.fetchStatus === 'idle' ? query.data.synthesis : null] as const;
+  }));
 
   const handleExport = async () => {
     try {
@@ -160,6 +209,11 @@ export function ProjectDecisionsPanel({ projectSlug, onOpenNote }: ProjectDecisi
                 </div>
 
                 <div className="decision-card-body">{item.text}</div>
+                <DecisionExcerpt
+                  key={item.generatedAt}
+                  decision={item}
+                  synthesis={synthesesByNoteId.get(item.noteId)}
+                />
 
                 <div className="decision-card-footer">
                   <div className="decision-files-row">

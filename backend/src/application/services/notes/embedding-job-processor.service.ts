@@ -260,6 +260,7 @@ export class EmbeddingJobProcessorService {
           Buffer.from(
             JSON.stringify({
               embeddings,
+              model: embeddingConfig.model,
               correlationId: job.correlationId,
             }),
           ),
@@ -275,6 +276,7 @@ export class EmbeddingJobProcessorService {
           Buffer.from(
             JSON.stringify({
               embeddings: [],
+              model: embeddingConfig.model,
               correlationId: job.correlationId,
               error: error instanceof Error ? error.message : String(error),
             }),

@@ -20,7 +20,12 @@ export type EmbeddingJobPayload =
   | { type: EmbeddingJobType.ReindexAll; userId: string; priority: EmbeddingPriority }
   | { type: EmbeddingJobType.QueryEmbedding; userId: string; queryText: string; priority: EmbeddingPriority; correlationId?: string; replyTo?: string };
 
+export type QueryEmbeddingResult = {
+  embeddings: number[][];
+  model: string;
+};
+
 export abstract class EmbeddingQueuePublisher {
   abstract publish(job: EmbeddingJobPayload): Promise<void>;
-  abstract publishQueryEmbedding(config: { userId: string; queryText: string }): Promise<number[][]>;
+  abstract publishQueryEmbedding(config: { userId: string; queryText: string }): Promise<QueryEmbeddingResult>;
 }

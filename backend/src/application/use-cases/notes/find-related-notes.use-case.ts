@@ -31,9 +31,11 @@ export class FindRelatedNotesUseCase {
 
     // Use the raw chunk's embedding (which represents the start/title/core content)
     const queryEmbedding = rawEmbedding.embedding;
+    if (!rawEmbedding.model || !queryEmbedding.length) return [];
 
     // Find similar chunks in the workspace (we search up to 20 chunks to have enough variety after deduplication)
     const similarChunks = await this.noteEmbeddingRepository.findSimilar(userId, queryEmbedding, {
+      model: rawEmbedding.model,
       limit: 20,
       minSimilarity: 0.35,
       representation: EmbeddingRepresentation.Raw,

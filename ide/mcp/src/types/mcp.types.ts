@@ -15,6 +15,7 @@ export interface SearchNotesArgs {
 
 export interface GetNoteArgs {
   id: string;
+  view?: 'full' | 'evidence';
 }
 
 export interface CreateNoteArgs {

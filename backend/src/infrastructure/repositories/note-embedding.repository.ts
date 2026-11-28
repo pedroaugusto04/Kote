@@ -137,6 +137,8 @@ export class PostgresNoteEmbeddingRepository extends NoteEmbeddingRepository {
       options.minSimilarity,
       options.limit,
       options.representation,
+      options.model,
+      queryEmbedding.length,
     ];
 
     const optionalClauses: string[] = [];
@@ -149,14 +151,19 @@ export class PostgresNoteEmbeddingRepository extends NoteEmbeddingRepository {
       optionalClauses.push(`AND (n.project_id = $${values.length} OR p.project_slug = '${SPECIAL_PROJECT_SLUGS.INBOX}' OR n.project_id IS NULL)`);
     }
     const result = await this.database.getPool().query(
-      `SELECT e.*,
-              1 - (e.embedding <=> $2::vector) AS similarity
+      `SELECT e.*, score.similarity
        FROM kb_note_embeddings e
        JOIN kb_notes n ON n.id = e.note_id AND n.user_id = e.user_id
        LEFT JOIN kb_projects p ON p.id = n.project_id
+       CROSS JOIN LATERAL (
+         SELECT CASE WHEN e.model = $6 AND vector_dims(e.embedding) = $7
+           THEN 1 - (e.embedding <=> $2::vector)
+         END AS similarity
+       ) score
        WHERE e.user_id = $1
-         AND 1 - (e.embedding <=> $2::vector) >= $3
          AND e.representation = $5
+         AND e.model = $6
+         AND score.similarity >= $3
          ${optionalClauses.join('\n         ')}
        ORDER BY similarity DESC
        LIMIT $4`,

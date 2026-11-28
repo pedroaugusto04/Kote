@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 
 import { QueryKnowledgeUseCase } from '../../../dist/application/use-cases/index.js';
 import { VectorChunkSearchService } from '../../../dist/application/services/query/vector-chunk-search.service.js';
+import { PostgresNoteEmbeddingRepository } from '../../../dist/infrastructure/repositories/note-embedding.repository.js';
 import { createPostgresTestRepositories } from '../../helpers/postgres-test-repositories.mjs';
 
 async function seedDefaultWorkspace(repositories, userId) {
@@ -27,6 +28,53 @@ async function seedDefaultWorkspace(repositories, userId) {
   });
   return ws;
 }
+
+test('vector search only compares chunks compatible with the embedding returned by the worker', async (t) => {
+  const repositories = await createPostgresTestRepositories(t);
+  const { rows: [capabilities] } = await repositories.database.getPool().query(
+    "SELECT to_regclass('kb_note_embeddings') IS NOT NULL AS vector_search",
+  );
+  if (!capabilities.vector_search) return t.skip('The test database has no pgvector-backed embeddings table');
+
+  const user = await repositories.createTestUser();
+  const workspace = await seedDefaultWorkspace(repositories, user.id);
+  const note = await repositories.contentRepository.upsertNote(user.id, {
+    path: 'search-test.md',
+    title: 'Search test',
+    projectSlug: 'n8n-automations',
+    workspaceSlug: 'default',
+    workspaceId: workspace.id,
+    status: 'active',
+    tags: [],
+    occurredAt: '2026-04-27',
+    sourceChannel: 'test',
+    summary: 'Search test',
+    markdown: '# Search test',
+  });
+  const embeddingRepository = new PostgresNoteEmbeddingRepository(repositories.database);
+  await embeddingRepository.upsertChunks(user.id, note.id, [
+    { chunkIndex: 0, model: 'legacy-model', embedding: [1, 0] },
+    { chunkIndex: 1, model: 'worker-model', embedding: [1, 0, 0] },
+    { chunkIndex: 2, model: 'worker-model', embedding: [0.9, 0.1] },
+  ].map((chunk) => ({ ...chunk, chunkText: `Chunk ${chunk.chunkIndex}`, representation: 'raw' })));
+  const search = new VectorChunkSearchService(
+    embeddingRepository,
+    { publishQueryEmbedding: async () => ({ embeddings: [[1, 0]], model: 'worker-model' }) },
+    { read: () => ({ embeddingAiProvider: 'openai', embeddingAiApiKey: 'test-key', embeddingAiModel: 'api-model' }) },
+    { info() {}, warn() {} },
+  );
+
+  const results = await search.search({
+    userId: user.id,
+    workspaceId: workspace.id,
+    queryText: 'Search test',
+    limit: 3,
+    minSimilarity: 0.5,
+    representations: ['raw'],
+  });
+
+  assert.deepEqual(results.map((result) => result.chunkIndex), [2]);
+});
 
 test('query returns ranked matches from the authenticated user repository scope', async (t) => {
   const repositories = await createPostgresTestRepositories(t);
@@ -103,7 +151,7 @@ test('query returns ranked matches from the authenticated user repository scope'
   const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   const vectorChunkSearch = new VectorChunkSearchService(
     mockNoteEmbeddingRepository,
-    { publishQueryEmbedding: async () => [] },
+    { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
     repositories.runtimeEnvironmentProvider,
     logger,
   );
@@ -178,7 +226,7 @@ test('query filters textual matches by note status', async (t) => {
   const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   const vectorChunkSearch = new VectorChunkSearchService(
     mockNoteEmbeddingRepository,
-    { publishQueryEmbedding: async () => [] },
+    { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
     repositories.runtimeEnvironmentProvider,
     logger,
   );
@@ -241,7 +289,7 @@ test('query handles special query: summarize my recent notes', async (t) => {
   const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   const vectorChunkSearch = new VectorChunkSearchService(
     mockNoteEmbeddingRepository,
-    { publishQueryEmbedding: async () => [] },
+    { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
     repositories.runtimeEnvironmentProvider,
     logger,
   );
@@ -307,7 +355,7 @@ test('query handles special query: what are my action items?', async (t) => {
   const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   const vectorChunkSearch = new VectorChunkSearchService(
     mockNoteEmbeddingRepository,
-    { publishQueryEmbedding: async () => [] },
+    { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
     repositories.runtimeEnvironmentProvider,
     logger,
   );
@@ -383,7 +431,7 @@ test('query handles special query: review key decisions made', async (t) => {
   const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   const vectorChunkSearch = new VectorChunkSearchService(
     mockNoteEmbeddingRepository,
-    { publishQueryEmbedding: async () => [] },
+    { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
     repositories.runtimeEnvironmentProvider,
     logger,
   );
@@ -438,7 +486,7 @@ test('query matches unique terms stored in note markdown body via FTS', async (t
   const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   const vectorChunkSearch = new VectorChunkSearchService(
     mockNoteEmbeddingRepository,
-    { publishQueryEmbedding: async () => [] },
+    { publishQueryEmbedding: async () => ({ embeddings: [], model: 'worker-embedding-model' }) },
     repositories.runtimeEnvironmentProvider,
     logger,
   );

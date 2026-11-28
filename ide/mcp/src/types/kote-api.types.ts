@@ -32,10 +32,18 @@ export interface ApiNoteDetail {
   markdown: string;
   summary?: string;
   path: string;
+  project?: string;
   projectSlug?: string;
   workspaceId: string;
+  date?: string;
   occurredAt?: string;
   createdAt?: string;
+  synthesis?: {
+    status: string;
+    overview: string;
+    memory: Array<{ kind: string; text: string; status: string; turnRefs?: number[] }>;
+    referencedTurns?: Array<{ number: number; text: string }>;
+  } | null;
 }
 
 export interface ApiCreateNoteResponse {

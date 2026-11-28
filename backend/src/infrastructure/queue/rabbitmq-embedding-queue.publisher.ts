@@ -6,6 +6,7 @@ import {
   type EmbeddingQueuePublisher,
   type EmbeddingJobPayload,
   EmbeddingJobType,
+  type QueryEmbeddingResult,
 } from '../../application/ports/notes/embedding-queue.publisher.js';
 import { EmbeddingPriority } from '../../domain/enums/knowledge.enums.js';
 import { AppLogger } from '../../observability/logger.js';
@@ -49,7 +50,7 @@ export class RabbitMqEmbeddingQueuePublisher extends BaseRabbitMqPublisher imple
     }
   }
 
-  async publishQueryEmbedding(config: { userId: string; queryText: string }): Promise<number[][]> {
+  async publishQueryEmbedding(config: { userId: string; queryText: string }): Promise<QueryEmbeddingResult> {
     const url = this.getUrl();
     if (!url) {
       this.logger.warn('embedding_queue.query_skipped_no_url');
@@ -65,7 +66,7 @@ export class RabbitMqEmbeddingQueuePublisher extends BaseRabbitMqPublisher imple
       // Setup temporary reply queue
       await channel.assertQueue(replyQueue, { exclusive: true, autoDelete: true });
 
-      const promise = new Promise<number[][]>((resolve, reject) => {
+      const promise = new Promise<QueryEmbeddingResult>((resolve, reject) => {
         const timeout = setTimeout(() => {
           reject(new Error('RPC timeout after 5000ms'));
         }, 5000);
@@ -77,7 +78,11 @@ export class RabbitMqEmbeddingQueuePublisher extends BaseRabbitMqPublisher imple
           if (response.error) {
             reject(new Error(response.error));
           } else {
-            resolve(response.embeddings);
+            resolve({
+              embeddings: response.embeddings,
+              // Older workers may omit the model during a rolling deployment.
+              model: typeof response.model === 'string' ? response.model : '',
+            });
           }
         }, { noAck: true });
       });

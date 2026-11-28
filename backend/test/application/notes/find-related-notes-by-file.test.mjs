@@ -79,7 +79,7 @@ test('FindRelatedNotesByFileUseCase returns related notes sorted by score with R
 
   const mockEmbeddingQueue = {
     publishQueryEmbedding: async () => {
-      return [[0.1, 0.2, 0.3]];
+      return { embeddings: [[0.1, 0.2, 0.3]], model: 'worker-embedding-model' };
     },
   };
 
@@ -205,7 +205,7 @@ test('FindRelatedNotesByFileUseCase keeps vector-only notes in the result set', 
         codeLensSnippetSearchResultLimit: 10,
       }),
     },
-    embeddingQueue: { publishQueryEmbedding: async () => [[0.1, 0.2]] },
+    embeddingQueue: { publishQueryEmbedding: async () => ({ embeddings: [[0.1, 0.2]], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute({
@@ -261,7 +261,7 @@ test('snippet profile removes candidates below the backend lineage threshold', a
         codeLensSnippetSearchResultLimit: 10,
       }),
     },
-    embeddingQueue: { publishQueryEmbedding: async () => [[0.1, 0.2]] },
+    embeddingQueue: { publishQueryEmbedding: async () => ({ embeddings: [[0.1, 0.2]], model: 'worker-embedding-model' }) },
   });
 
   const result = await useCase.execute({

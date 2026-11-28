@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { ProjectDecisionsPanel } from '../../../src/features/projects/ProjectDecisionsPanel';
 import * as client from '../../../src/shared/api/client';
+import type { NoteDetail } from '../../../src/shared/api/models/note';
 
 vi.mock('../../../src/shared/ui/notifications', () => ({
   notifySuccess: vi.fn(),
@@ -12,6 +13,7 @@ vi.mock('../../../src/shared/ui/notifications', () => ({
 }));
 
 const mockDecisionsData = {
+  ok: true as const,
   items: [
     {
       id: 'note-1-1',
@@ -107,6 +109,59 @@ describe('ProjectDecisionsPanel', () => {
     fireEvent.click(cardText);
 
     expect(handleOpenNote).toHaveBeenCalledWith('note-1');
+  });
+
+  it('preloads each referenced note once and shows only excerpts resolved for the listed synthesis', async () => {
+    const generatedAt = '2026-03-01T12:00:00.000Z';
+    const decision = { ...mockDecisionsData.items[0], generatedAt, turnRefs: [12, 99] };
+    vi.mocked(client.fetchProjectDecisions).mockResolvedValueOnce({
+      ...mockDecisionsData,
+      items: [
+        { ...decision, kind: 'decision' },
+        { ...decision, id: 'note-1-2', text: 'No matching turn', kind: 'decision', turnRefs: [99] },
+        { ...decision, id: 'note-1-3', text: 'Another generation', kind: 'decision', generatedAt: '2026-03-01T11:00:00.000Z' },
+        { ...mockDecisionsData.items[1], kind: 'failed_attempt', turnRefs: [] },
+      ],
+    });
+    let resolveNote!: (note: NoteDetail) => void;
+    const fetchNote = vi.spyOn(client, 'fetchNote').mockReturnValue(new Promise((resolve) => {
+      resolveNote = resolve;
+    }));
+    const handleOpenNote = vi.fn();
+    renderWithClient(<ProjectDecisionsPanel projectSlug="kote-app" onOpenNote={handleOpenNote} />);
+
+    const cardText = await screen.findByText(decision.text);
+    expect(screen.queryByRole('button', { name: 'View transcript excerpt' })).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveNote({
+        id: decision.noteId,
+        synthesis: {
+          status: 'completed',
+          generatedAt,
+          referencedTurns: [
+            { number: 12, text: 'We settled on Postgres for the deployment.' },
+            { number: 20, text: 'This turn belongs to a different item.' },
+          ],
+        },
+      } as NoteDetail);
+    });
+
+    const expand = await screen.findByRole('button', { name: 'View transcript excerpt' });
+    expect(fetchNote).toHaveBeenCalledExactlyOnceWith(decision.noteId);
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('We settled on Postgres for the deployment.')).not.toBeInTheDocument();
+
+    fireEvent.click(expand);
+    expect(screen.getByText('We settled on Postgres for the deployment.')).toBeVisible();
+    expect(screen.queryByText('This turn belongs to a different item.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/#12|turn 12/i)).not.toBeInTheDocument();
+    expect(handleOpenNote).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide transcript excerpt' }));
+    expect(screen.queryByText('We settled on Postgres for the deployment.')).not.toBeInTheDocument();
+    fireEvent.click(cardText);
+    expect(handleOpenNote).toHaveBeenCalledWith(decision.noteId);
   });
 
   it('opens confirmation modal and triggers exportProjectAdrsZip when confirmed', async () => {

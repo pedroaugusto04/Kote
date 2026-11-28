@@ -42,6 +42,7 @@ export type VaultNoteAttachment = {
 export type VaultNoteDetail = VaultNoteSummary & {
   synthesis?: (Pick<NoteSynthesisRecord, 'status' | 'mode' | 'overview' | 'memory' | 'generatedAt' | 'sourceHash'> & {
     availableAt?: string | null;
+    referencedTurns?: Array<{ number: number; text: string }>;
   }) | null;
   markdown: string;
   attachments: VaultNoteAttachment[];

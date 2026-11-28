@@ -148,7 +148,7 @@ export class RagRetrievalService {
     ragConfig: { candidateLimit: number; minSimilarity: number },
   ): Promise<SimilarChunk[]> {
     try {
-      const embeddings = await this.embeddingQueue.publishQueryEmbedding({
+      const { embeddings, model } = await this.embeddingQueue.publishQueryEmbedding({
         userId,
         queryText,
       });
@@ -159,7 +159,7 @@ export class RagRetrievalService {
       });
 
       const questionEmbedding = embeddings[0];
-      if (!questionEmbedding?.length) {
+      if (!questionEmbedding?.length || !model) {
         this.logger.warn('ask_knowledge.embedding_empty');
         return [];
       }
@@ -171,6 +171,7 @@ export class RagRetrievalService {
 
       const searchOptions = {
         ...options,
+        model,
         limit: ragConfig.candidateLimit,
         minSimilarity: ragConfig.minSimilarity,
       };

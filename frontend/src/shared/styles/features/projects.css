@@ -2603,6 +2603,17 @@
   color: var(--accent-hover, #60a5fa);
 }
 
+.decision-excerpt blockquote {
+  margin: 0.6rem 0 0;
+  padding: 0.15rem 0 0.15rem 0.75rem;
+  border-inline-start: 2px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Note Commit Picker Popover */
 .note-commit-picker-popover {
   position: absolute;

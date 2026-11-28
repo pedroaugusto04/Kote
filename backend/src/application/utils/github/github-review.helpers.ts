@@ -2,7 +2,8 @@ import { slugify } from '../../../domain/strings.js';
 import type { AiProvider } from '../../../contracts/enums.js';
 import type { GithubPushPayload, GithubPullRequestPayload, GithubRepositoryInfo } from '../../models/github-webhook.models.js';
 import { type ReviewAnalysisConfig } from '../../ports/projects/review-analysis.port.js';
-import { EmbeddingRepresentation } from '../../ports/notes/note-embedding.repository.js';
+import type { EmbeddingQueuePublisher } from '../../ports/notes/embedding-queue.publisher.js';
+import { EmbeddingRepresentation, type FindSimilarOptions } from '../../ports/notes/note-embedding.repository.js';
 import { resolveContentScopeFromSlugs } from '../content/content-scope.utils.js';
 
 /**
@@ -167,8 +168,8 @@ export interface SemanticPrContextChunk {
 
 export async function searchSemanticPrContextChunks(
   deps: {
-    embeddingQueue: { publishQueryEmbedding: (params: { userId: string; queryText: string }) => Promise<number[][]> };
-    noteEmbeddingRepository: { findSimilar: (userId: string, embedding: number[], options: any) => Promise<Array<{ noteId: string; chunkText: string }>> };
+    embeddingQueue: Pick<EmbeddingQueuePublisher, 'publishQueryEmbedding'>;
+    noteEmbeddingRepository: { findSimilar: (userId: string, embedding: number[], options: FindSimilarOptions) => Promise<Array<{ noteId: string; chunkText: string }>> };
     contentRepository: { getNotesByIds: (userId: string, ids: string[]) => Promise<Array<{ id: string; title: string; path: string; projectSlug?: string | null; workspaceId: string }>> };
     logger?: { info?: (event: string, meta?: Record<string, unknown>) => void; warn?: (event: string, meta?: Record<string, unknown>) => void };
   },
@@ -190,15 +191,16 @@ export async function searchSemanticPrContextChunks(
     : '');
 
   try {
-    const embeddings = await deps.embeddingQueue.publishQueryEmbedding({
+    const { embeddings, model } = await deps.embeddingQueue.publishQueryEmbedding({
       userId: params.userId,
       queryText: params.searchTerms,
     });
     const prEmbedding = embeddings[0];
 
-    if (!prEmbedding || prEmbedding.length === 0) return [];
+    if (!prEmbedding?.length || !model) return [];
 
     const similarChunks = await deps.noteEmbeddingRepository.findSimilar(params.userId, prEmbedding, {
+      model,
       limit: 8,
       workspaceId: params.workspaceId || undefined,
       minSimilarity: params.minSimilarity,
